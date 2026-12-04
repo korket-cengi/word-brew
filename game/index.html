@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Brew — Anagram Alchemy</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: radial-gradient(900px 500px at 50% -10%, #3b2a6b 0%, #17102b 55%, #0d0918 100%); color: #f3efff; display: flex; justify-content: center; padding: 16px; }
+  .wrap { width: 100%; max-width: 640px; }
+  header { text-align: center; margin: 8px 0 4px; }
+  h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); letter-spacing: .5px; }
+  h1 span { color: #f5c542; }
+  .sub { color: #b9aee0; margin: 4px 0 14px; font-size: 14px; }
+  .panel { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-radius: 16px; padding: 16px; }
+  .hud { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .stat { flex: 1; min-width: 90px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 10px; text-align: center; }
+  .stat b { display: block; font-size: 24px; line-height: 1.1; }
+  .stat span { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #b9aee0; }
+  .stat.timer-low b { color: #ff6b6b; }
+  .combo { text-align: center; font-weight: 700; color: #f5c542; min-height: 22px; margin: 2px 0 8px; }
+  .tiles { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
+  .tile { width: 56px; height: 62px; border-radius: 12px; border: 2px solid #6b5aa8; background: linear-gradient(180deg, #4a3a86, #2c2154); color: #fff; font-size: 28px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 0 rgba(0,0,0,.4); }
+  .tile:hover { transform: translateY(-2px); border-color: #f5c542; }
+  .tile.used { opacity: .28; }
+  .tile.golden { border-color: #f5c542; background: linear-gradient(180deg, #8a6d1f, #5c4a12); color: #ffe98a; box-shadow: 0 0 14px rgba(245,197,66,.55), 0 4px 0 rgba(0,0,0,.4); }
+  .current { min-height: 54px; display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; background: rgba(0,0,0,.28); border: 1px dashed rgba(255,255,255,.25); border-radius: 12px; padding: 8px; font-size: 26px; font-weight: 800; letter-spacing: 4px; margin: 8px 0; }
+  .current .ph { color: #7d739e; font-size: 14px; letter-spacing: 1px; font-weight: 400; }
+  .msg { min-height: 24px; text-align: center; font-weight: 600; margin: 4px 0; }
+  .msg.good { color: #7be495; } .msg.bad { color: #ff8a8a; } .msg.info { color: #9ecbff; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 10px 0; }
+  button { font: inherit; font-weight: 700; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: #3a2f6b; color: #fff; padding: 10px 14px; cursor: pointer; }
+  button:hover:not(:disabled) { background: #4a3d85; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary { background: #e8a91c; color: #241a00; border-color: #f5c542; }
+  button.primary:hover:not(:disabled) { background: #f5c542; }
+  .hintbox { text-align: center; color: #ffe98a; min-height: 22px; font-weight: 600; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  @media (max-width: 520px) { .cols { grid-template-columns: 1fr; } .tile { width: 44px; height: 50px; font-size: 22px; } }
+  .list { background: rgba(0,0,0,.22); border-radius: 12px; padding: 10px 12px; min-height: 120px; }
+  .list h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #b9aee0; }
+  .list ul { margin: 0; padding-left: 18px; columns: 2; }
+  .list li { font-weight: 600; }
+  .rules { font-size: 13px; color: #c9c0e8; line-height: 1.55; margin-top: 12px; }
+  .rules b { color: #ffe98a; }
+  #end { text-align: center; }
+  #end h2 { margin: 4px 0; font-size: 30px; }
+  #end .big { font-size: 44px; font-weight: 800; color: #f5c542; }
+  .hidden { display: none !important; }
+  footer { text-align: center; color: #8d83ad; font-size: 12px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>🧪 Word <span>Brew</span></h1><p class="sub">Anagram Alchemy — brew words from 7 letters in 90 seconds</p></header>
+
+  <div class="panel" id="gamePanel">
+    <div class="hud">
+      <div class="stat"><b id="score">0</b><span>Score</span></div>
+      <div class="stat" id="timerStat"><b id="timer">90</b><span>Seconds</span></div>
+      <div class="stat"><b id="wordsCount">0</b><span>Words</span></div>
+      <div class="stat"><b id="comboBadge">x1</b><span>Combo</span></div>
+    </div>
+    <div class="combo" id="comboText">Chain words that share a letter to raise your combo!</div>
+    <div class="tiles" id="tiles" aria-label="Cauldron letters"></div>
+    <p style="text-align:center;margin:2px 0;color:#b9aee0;font-size:13px">★ = golden letter — words using it score <b style="color:#ffe98a">double</b></p>
+    <div class="current" id="current"><span class="ph">Click tiles or type to brew a word…</span></div>
+    <div class="msg" id="msg"></div>
+    <div class="btns">
+      <button class="primary" id="brewBtn">⚗ Brew!</button>
+      <button id="clearBtn">Clear</button>
+      <button id="shuffleBtn">Shuffle</button>
+      <button id="hintBtn">💡 Hint (−15)</button>
+      <button id="distillBtn">🜂 Distill (−20)</button>
+      <button id="muteBtn">🔊 Sound</button>
+    </div>
+    <div class="hintbox" id="hintBox"></div>
+    <div class="cols">
+      <div class="list"><h3>✨ Brewed words</h3><ul id="foundList"></ul><p id="foundEmpty" style="color:#8d83ad;margin:4px 0">No words yet — brew your first!</p></div>
+      <div class="list"><h3>📖 How scoring works</h3><p style="margin:0;font-size:13px;line-height:1.6;color:#c9c0e8">Length × 10 pts<br>7-letter word: +50 Perfect Brew<br>Shared-letter chain: combo x2 → x5<br>Golden letter: ×2<br>Hint: −15 (max 3) · Distill: −20 (max 2)</p></div>
+    </div>
+  </div>
+
+  <div class="panel hidden" id="end">
+    <h2>⏰ Time's up — the brew is done!</h2>
+    <div class="big" id="finalScore">0</div>
+    <p id="finalStats" style="font-size:16px"></p>
+    <p id="bestWord" style="color:#ffe98a;font-weight:700"></p>
+    <div class="list" style="text-align:left"><h3>Words you missed</h3><ul id="missedList"></ul></div>
+    <div class="btns"><button class="primary" id="againBtn">🔁 Play Again</button></div>
+  </div>
+
+  <div class="panel rules">
+    <b>Rules:</b> words must be 3+ letters, use only cauldron letters (each at most as often as it appears), and cannot be repeated. Consecutive words sharing any letter raise the combo multiplier. Distill swaps one letter for a fresh one.
+  </div>
+  <footer>Word Brew — Anagram Alchemy · single file, no network · demo mode: add ?demo=1</footer>
+</div>
+
+<script>
+"use strict";
+// ---------- Data: 6 cauldrons, 30 curated words each ----------
+var CAULDRONS = [
+  { letters: ["A","E","L","P","R","S","T"], words: ["PLASTER","STAPLER","PLATE","PLATES","PASTEL","PALEST","LEAST","STALE","STEAL","SLATE","SPEAR","STRAP","TRAP","TALE","TEAR","PEAR","PALE","PLEAS","PLEA","LEAP","LATE","SALE","SEAL","STAR","RATE","PART","PAST","SALT","REAL","REST","TAPE","PEAL","SPAT","RAP"] },
+  { letters: ["C","A","N","D","L","E","S"], words: ["CANDLES","CANDLE","DANCES","DANCE","SCALED","SCALE","CLEAN","CLEANS","LANDS","LAND","DEANS","DALES","SAND","SCAN","CANES","CANE","LANES","LANE","LEADS","LEAD","DEALS","DEAL","SEAL","SALE","LACES","LACE","CLANS","CLAN","LEANS","LEAN"] },
+  { letters: ["G","A","R","D","E","N","S"], words: ["GARDENS","GARDEN","DANGERS","DANGER","RANGES","RANGE","GANDER","GRANDS","GRAND","DREGS","SAND","READS","READ","DEARS","DEAR","GEARS","GEAR","NEARS","NEAR","EARNS","EARN","SANE","DARES","DARE","RAGES","RAGE","AGES","DRAGS","DRAG","SEND"] },
+  { letters: ["M","O","U","N","T","A","I"], words: ["AMOUNT","OUTMAN","AMINO","MOUNT","MAIN","MOAN","MOAT","MINT","UNIT","TUNA","AUNT","AUTO","ATOM","ANTI","INTO","OMIT","UNTO","MAN","MAT","NUT","OUT","TAN","TIN","TON","AIM","ANT","ION","OAT","TAU","MOA"] },
+  { letters: ["F","L","O","W","E","R","S"], words: ["FLOWERS","FLOWER","LOWERS","LOWER","SLOW","FLOWS","WOLFS","WOLF","WORSE","SOWER","ROSE","LOSER","LOSE","ROLES","ROLE","FLEW","FEWS","FEW","ELFS","ELF","SWORE","SEW","REFLOW","SOW","ROWS","ROW","OWLS","OWL","WORE","SELF"] },
+  { letters: ["B","R","I","G","H","T","S"], words: ["BRIGHTS","BRIGHT","RIGHTS","RIGHT","GIRTHS","GIRTH","BIRTHS","BIRTH","GRIST","SIGHT","BIGHT","SHIRT","BRIGS","BRIG","GRITS","GRIT","BRITS","BRIT","GIST","SIGH","RIGS","RIG","HITS","HIT","TRIGS","SIT","BITS","BIT","BIG","TRIG"] }
+];
+// Small general dictionary of common 3-6 letter English words (letter check still applies).
+var COMMON = ["THE","AND","FOR","ARE","BUT","NOT","YOU","ALL","ANY","CAN","HAD","HER","WAS","ONE","OUR","OUT","DAY","GET","HAS","HIM","HIS","HOW","MAN","NEW","NOW","OLD","SEE","TWO","WAY","WHO","BOY","DID","LET","PUT","SAY","SHE","TOO","USE","CAT","DOG","RUN","FUN","TOP","RED","BED","EGG","SUN","SKY","SEA","CAR","BUS","BOX","CUP","HAT","MAP","PEN","HEN","PIG","COW","FOX","OWL","ANT","BEE","FLY","ICE","TEA","EAT","ATE","EAR","EYE","ARM","LEG","HAND","HEAD","BACK","GOOD","BEST","FAST","SLOW","HIGH","LOW","BIG","HOT","COLD","LONG","SHORT","HAPPY","SAD","KIND","LOVE","LIKE","PLAY","GAME","WORD","BOOK","READ","SING","DANCE","JUMP","WALK","TALK","LOOK","FIND","GIVE","TAKE","MAKE","KEEP","COME","SALE","SEAL","LEAD","DEAL","READ","BEAR","PEAR","STAR","SAND","LAND","FLOW","WOLF","GOLD","FIRE","WIND","MOON","ROCK","TREE","FISH","BIRD","CAKE","MILK","RICE","SOUP","SALT","PEPPER","SUGAR","HONEY","APPLE","GRAPE","LEMON","MELON","BREAD","PASTA","PIZZA","TABLE","CHAIR","HOUSE","WATER","LIGHT","NIGHT","MORNING","EVENING","SPRING","SUMMER","WINTER","AUTUMN","GARDEN","FLOWER","BRIGHT","STRONG","BRAVE","QUICK","SMART","HAPPY","LUCKY","MAGIC","BREW","POTION","WIZARD","DRAGON","CASTLE","FOREST","RIVER","OCEAN","MOUNTAIN","VALLEY","BRIDGE","TOWER","SWORD","SHIELD","CROWN","PEARL","RUBY","SILVER","COPPER","IRON","STEEL","STONE","WOOD","GLASS","PAPER","MUSIC","SONG","STORY","POEM","DREAM","SLEEP","AWAKE","ALIVE","HEALTH","WEALTH","POWER","PEACE","JOY","HOPE","FAITH","TRUTH","PRIDE","HONOR","GLORY","FAME","FORTUNE"];
+var SEED = 20261204;
+var TIME_LIMIT = 90;
+
+// ---------- Pure logic (testable, no DOM) ----------
+function mulberry32(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function pickCauldron(seed) {
+  var rnd = mulberry32(seed);
+  var idx = Math.floor(rnd() * CAULDRONS.length);
+  var c = CAULDRONS[idx];
+  var goldenIdx = Math.floor(rnd() * c.letters.length);
+  return { index: idx, letters: c.letters.slice(), words: c.words.slice(), golden: c.letters[goldenIdx] };
+}
+function letterCounts(letters) {
+  var m = {};
+  for (var i = 0; i < letters.length; i++) m[letters[i]] = (m[letters[i]] || 0) + 1;
+  return m;
+}
+function canForm(word, letters) {
+  var avail = letterCounts(letters);
+  for (var i = 0; i < word.length; i++) {
+    var ch = word[i];
+    if (!avail[ch]) return false;
+    avail[ch]--;
+  }
+  return true;
+}
+function wordSetFor(cauldronWords) {
+  var s = {};
+  for (var i = 0; i < cauldronWords.length; i++) s[cauldronWords[i]] = true;
+  for (var j = 0; j < COMMON.length; j++) s[COMMON[j]] = true;
+  return s;
+}
+function isValidWord(word, state) {
+  if (!word || word.length < 3) return { ok: false, reason: "Too short — words need 3+ letters." };
+  if (!canForm(word, state.letters)) return { ok: false, reason: "Uses letters not in the cauldron." };
+  if (!state.dict[word]) return { ok: false, reason: "Not in the dictionary." };
+  if (state.found.indexOf(word) !== -1) return { ok: false, reason: "Already brewed!" };
+  return { ok: true, reason: "" };
+}
+function sharesLetter(a, b) {
+  for (var i = 0; i < a.length; i++) if (b.indexOf(a[i]) !== -1) return true;
+  return false;
+}
+function computePoints(word, state) {
+  var base = word.length * 10;
+  var mult = state.combo;
+  var total = base * mult;
+  var golden = word.indexOf(state.golden) !== -1;
+  if (golden) total *= 2;
+  var perfect = word.length === 7;
+  if (perfect) total += 50;
+  return { base: base, mult: mult, golden: golden, perfect: perfect, total: total };
+}
+function newState(seed, round) {
+  var pick = pickCauldron(seed + (round || 0));
+  return {
+    letters: pick.letters, words: pick.words, golden: pick.golden, cauldronIndex: pick.index,
+    dict: wordSetFor(pick.words), found: [], prevWord: "", combo: 1,
+    score: 0, hintsLeft: 3, distillsLeft: 2, timeLeft: TIME_LIMIT, over: false, round: round || 0
+  };
+}
+function submitWord(state, rawWord) {
+  var word = (rawWord || "").toUpperCase().replace(/[^A-Z]/g, "");
+  var check = isValidWord(word, state);
+  if (!check.ok) return { ok: false, reason: check.reason, points: 0, word: word };
+  if (state.prevWord && sharesLetter(word, state.prevWord)) state.combo = Math.min(5, state.combo + 1);
+  else state.combo = 1;
+  var pts = computePoints(word, state);
+  state.score += pts.total;
+  state.found.push(word);
+  state.prevWord = word;
+  return { ok: true, reason: "", points: pts.total, word: word, mult: pts.mult, golden: pts.golden, perfect: pts.perfect };
+}
+function useHint(state) {
+  if (state.hintsLeft <= 0) return null;
+  var remaining = [];
+  for (var i = 0; i < state.words.length; i++) if (state.found.indexOf(state.words[i]) === -1) remaining.push(state.words[i]);
+  if (!remaining.length) return null;
+  state.hintsLeft--;
+  state.score = Math.max(0, state.score - 15);
+  return remaining[0];
+}
+function useDistill(state, replaceIdx, newLetter) {
+  if (state.distillsLeft <= 0) return null;
+  var idx = (typeof replaceIdx === "number") ? replaceIdx : -1;
+  if (idx < 0) {
+    var candidates = [];
+    for (var i = 0; i < state.letters.length; i++) if (state.letters[i] !== state.golden) candidates.push(i);
+    if (!candidates.length) return null;
+    idx = candidates[Math.floor(Math.random() * candidates.length)];
+  }
+  var oldLetter = state.letters[idx];
+  var letter = newLetter;
+  if (!letter) {
+    var alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    var tries = 0;
+    do { letter = alpha[Math.floor(Math.random() * 26)]; tries++; } while (state.letters.indexOf(letter) !== -1 && tries < 100);
+    if (state.letters.indexOf(letter) !== -1) return null;
+  }
+  state.letters[idx] = letter;
+  state.distillsLeft--;
+  state.score = Math.max(0, state.score - 20);
+  return { oldLetter: oldLetter, newLetter: letter, index: idx };
+}
+function bestWord(state) {
+  var best = "";
+  for (var i = 0; i < state.found.length; i++) if (state.found[i].length > best.length) best = state.found[i];
+  return best;
+}
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { CAULDRONS: CAULDRONS, COMMON: COMMON, mulberry32: mulberry32, pickCauldron: pickCauldron, canForm: canForm, isValidWord: isValidWord, sharesLetter: sharesLetter, computePoints: computePoints, newState: newState, submitWord: submitWord, useHint: useHint, useDistill: useDistill, bestWord: bestWord, TIME_LIMIT: TIME_LIMIT };
+}
+
+// ---------- DOM game ----------
+if (typeof document !== "undefined") {
+  var state = newState(SEED, 0);
+  var current = "";
+  var muted = false;
+  var timerId = null;
+  var audioCtx = null;
+  var demoOn = (typeof location !== "undefined" && location.search.indexOf("demo=1") !== -1);
+
+  function $(id) { return document.getElementById(id); }
+  function beep(freq, dur, type) {
+    if (muted) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type || "sine"; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (e) { /* audio unavailable */ }
+  }
+  function playGood() { beep(660, 0.12, "sine"); setTimeout(function () { beep(880, 0.18, "sine"); }, 90); }
+  function playBad() { beep(180, 0.2, "sawtooth"); }
+  function playPerfect() { beep(523, 0.12, "triangle"); setTimeout(function () { beep(659, 0.12, "triangle"); }, 100); setTimeout(function () { beep(784, 0.12, "triangle"); }, 200); setTimeout(function () { beep(1047, 0.25, "triangle"); }, 300); }
+
+  function usedCounts() {
+    var m = {};
+    for (var i = 0; i < current.length; i++) m[current[i]] = (m[current[i]] || 0) + 1;
+    return m;
+  }
+  function render() {
+    $("score").textContent = state.score;
+    $("timer").textContent = state.timeLeft;
+    $("timerStat").className = "stat" + (state.timeLeft <= 10 ? " timer-low" : "");
+    $("wordsCount").textContent = state.found.length;
+    $("comboBadge").textContent = "x" + state.combo;
+    $("comboText").textContent = state.combo > 1 ? ("🔥 Combo x" + state.combo + " — keep chaining shared letters!") : "Chain words that share a letter to raise your combo!";
+    var tilesEl = $("tiles"); tilesEl.innerHTML = "";
+    var used = usedCounts();
+    var seen = {};
+    state.letters.forEach(function (ch, i) {
+      var n = (seen[ch] || 0) + 1; seen[ch] = n;
+      var b = document.createElement("button");
+      b.className = "tile" + (ch === state.golden ? " golden" : "") + ((used[ch] || 0) >= n ? " used" : "");
+      b.textContent = ch + (ch === state.golden ? "★" : "");
+      b.style.fontSize = ch === state.golden ? "22px" : "";
+      b.addEventListener("click", function () { addLetter(ch); });
+      tilesEl.appendChild(b);
+    });
+    var cur = $("current");
+    cur.innerHTML = current ? "" : '<span class="ph">Click tiles or type to brew a word…</span>';
+    if (current) cur.textContent = current;
+    var fl = $("foundList"); fl.innerHTML = "";
+    state.found.forEach(function (w) { var li = document.createElement("li"); li.textContent = w; fl.appendChild(li); });
+    $("foundEmpty").style.display = state.found.length ? "none" : "";
+    $("hintBtn").textContent = "💡 Hint (−15) · " + state.hintsLeft + " left";
+    $("hintBtn").disabled = state.hintsLeft <= 0 || state.over;
+    $("distillBtn").textContent = "🜂 Distill (−20) · " + state.distillsLeft + " left";
+    $("distillBtn").disabled = state.distillsLeft <= 0 || state.over;
+    $("brewBtn").disabled = state.over;
+    $("muteBtn").textContent = muted ? "🔇 Muted" : "🔊 Sound";
+  }
+  function showMsg(text, cls) { var m = $("msg"); m.textContent = text; m.className = "msg " + (cls || ""); }
+  function addLetter(ch) {
+    if (state.over) return;
+    var trial = current + ch;
+    if (!canForm(trial, state.letters)) { showMsg("No more " + ch + " in the cauldron.", "bad"); playBad(); return; }
+    current = trial; beep(440, 0.06, "sine"); render();
+  }
+  function clearCurrent() { current = ""; render(); }
+  function brew() {
+    if (state.over || !current) return;
+    var res = submitWord(state, current);
+    if (!res.ok) { showMsg(res.reason, "bad"); playBad(); render(); return; }
+    var parts = ["+" + res.points + " — " + res.word + "!"];
+    if (res.mult > 1) parts.push("Combo x" + res.mult);
+    if (res.golden) parts.push("Golden ×2");
+    if (res.perfect) parts.push("🏆 Perfect Brew +50");
+    showMsg(parts.join(" · "), "good");
+    if (res.perfect) playPerfect(); else playGood();
+    current = ""; render();
+  }
+  function doHint() {
+    var w = useHint(state);
+    if (!w) { showMsg("No hints left or nothing left to reveal.", "bad"); return; }
+    $("hintBox").textContent = "💡 Try brewing: " + w + " (−15 pts)";
+    showMsg("Hint revealed — type it to brew it!", "info");
+    beep(520, 0.15, "triangle"); render();
+  }
+  function doDistill() {
+    var r = useDistill(state);
+    if (!r) { showMsg("Distill failed — no letters left to swap.", "bad"); return; }
+    showMsg("🜂 Distilled " + r.oldLetter + " → " + r.newLetter + " (−20 pts)", "info");
+    $("hintBox").textContent = "";
+    current = ""; beep(300, 0.2, "sawtooth"); render();
+  }
+  function endGame() {
+    state.over = true;
+    if (timerId) clearInterval(timerId);
+    $("gamePanel").classList.add("hidden");
+    var end = $("end"); end.classList.remove("hidden");
+    $("finalScore").textContent = state.score;
+    $("finalStats").textContent = state.found.length + " word" + (state.found.length === 1 ? "" : "s") + " brewed · best combo reached x" + state.combo;
+    var bw = bestWord(state);
+    $("bestWord").textContent = bw ? ("Best word: " + bw + " (" + bw.length + " letters)") : "No words brewed — try again!";
+    var ml = $("missedList"); ml.innerHTML = "";
+    state.words.filter(function (w) { return state.found.indexOf(w) === -1; }).forEach(function (w) {
+      var li = document.createElement("li"); li.textContent = w; ml.appendChild(li);
+    });
+    playPerfect();
+  }
+  function startTimer() {
+    if (timerId) clearInterval(timerId);
+    timerId = setInterval(function () {
+      state.timeLeft--;
+      if (state.timeLeft <= 0) { state.timeLeft = 0; render(); endGame(); return; }
+      if (state.timeLeft === 10) beep(220, 0.2, "square");
+      render();
+    }, 1000);
+  }
+  function newRound(round) {
+    state = newState(SEED, round);
+    current = ""; $("hintBox").textContent = "";
+    $("end").classList.add("hidden"); $("gamePanel").classList.remove("hidden");
+    showMsg("New cauldron! Brew words from these 7 letters.", "info");
+    render(); startTimer();
+    if (demoOn) runDemo();
+  }
+  function runDemo() {
+    var words = state.words.slice(0, 5);
+    words.forEach(function (w, i) {
+      setTimeout(function () {
+        if (state.over) return;
+        current = w; brew();
+      }, 1200 * (i + 1));
+    });
+  }
+
+  $("brewBtn").addEventListener("click", brew);
+  $("clearBtn").addEventListener("click", function () { clearCurrent(); });
+  $("shuffleBtn").addEventListener("click", function () {
+    for (var i = state.letters.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = state.letters[i]; state.letters[i] = state.letters[j]; state.letters[j] = t; }
+    render();
+  });
+  $("hintBtn").addEventListener("click", doHint);
+  $("distillBtn").addEventListener("click", doDistill);
+  $("muteBtn").addEventListener("click", function () { muted = !muted; render(); });
+  $("againBtn").addEventListener("click", function () { newRound(state.round + 1); });
+  document.addEventListener("keydown", function (e) {
+    if (state.over) return;
+    if (e.key === "Enter") { brew(); return; }
+    if (e.key === "Backspace") { current = current.slice(0, -1); render(); e.preventDefault(); return; }
+    if (e.key === "Escape") { clearCurrent(); return; }
+    var ch = (e.key || "").toUpperCase();
+    if (/^[A-Z]$/.test(ch)) addLetter(ch);
+  });
+  render(); startTimer();
+  if (demoOn) runDemo();
+}
+</script>
+</body>
+</html>
